@@ -22,6 +22,9 @@ OUTPUT_PATH = Path("public/seminar.ics")
 # Matches inline date overrides like "(19.1 - note the changed date)"
 DATE_OVERRIDE_RE = re.compile(r"\((\d{1,2})[./](\d{1,2})\b[^)]*\)")
 
+# Matches internal availability lines in the notes, like "Michal away"
+AWAY_NOTE_RE = re.compile(r"\s*\S.*\saway\s*[.!]?\s*", re.IGNORECASE)
+
 
 def escape_ics(text: str) -> str:
     return (
@@ -64,6 +67,12 @@ def parse_date(value: str) -> date | None:
         except ValueError:
             continue
     return None
+
+
+def public_notes(value: str) -> str:
+    """Drop "<name> away" lines, keeping all other notes."""
+    kept = [line for line in value.splitlines() if not AWAY_NOTE_RE.fullmatch(line)]
+    return "\n".join(kept).strip()
 
 
 def fetch_rows() -> list[list[str]]:
@@ -121,7 +130,7 @@ def build_ics(rows: list[list[str]]) -> tuple[str, int]:
             continue
 
         affiliation = row[4].strip() if len(row) > 4 else ""
-        notes = row[5].strip() if len(row) > 5 else ""
+        notes = public_notes(row[5]) if len(row) > 5 else ""
 
         title = f"Vision & AI Seminar: {speaker}"
         if affiliation:
