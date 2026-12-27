@@ -4,7 +4,7 @@ import io
 import os
 import re
 import urllib.request
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -14,7 +14,7 @@ CSV_URL = f"https://docs.google.com/spreadsheets/d/{SHEET_ID}/export?format=csv&
 
 TZ = ZoneInfo("Asia/Jerusalem")
 START_TIME = time(12, 15)
-END_TIME = time(13, 15)
+DURATION = timedelta(hours=1)
 LOCATION = "Ziskind Building, Lecture Hall 1, Weizmann Institute of Science"
 CAL_NAME = "Weizmann Vision & AI Seminar"
 OUTPUT_PATH = Path("public/seminar.ics")
@@ -69,6 +69,17 @@ def parse_date(value: str) -> date | None:
     return None
 
 
+def parse_date_cell(value: str) -> tuple[date | None, time]:
+    """Parse a date with an optional start time, like "19/01/2027 14:15"."""
+    m = re.fullmatch(r"(\S+)\s+(\d{1,2}:\d{2})", value.strip())
+    if not m:
+        return parse_date(value), START_TIME
+    try:
+        return parse_date(m.group(1)), datetime.strptime(m.group(2), "%H:%M").time()
+    except ValueError:
+        return None, START_TIME
+
+
 def public_notes(value: str) -> str:
     """Drop "<name> away" lines, keeping all other notes."""
     kept = [line for line in value.splitlines() if not AWAY_NOTE_RE.fullmatch(line)]
@@ -114,8 +125,10 @@ def build_ics(rows: list[list[str]]) -> tuple[str, int]:
         if not date_cell or not speaker:
             continue
 
-        talk_date = parse_date(date_cell)
+        talk_date, start_time = parse_date_cell(date_cell)
         if not talk_date:
+            # "::warning::" makes GitHub Actions show this on the run page
+            print(f"::warning::Skipping {speaker!r}: cannot read date {date_cell!r}")
             continue
 
         override_note = ""
@@ -145,8 +158,8 @@ def build_ics(rows: list[list[str]]) -> tuple[str, int]:
             desc_parts.append(f"Notes: {notes}")
         description = "\n".join(desc_parts)
 
-        dt_start = datetime.combine(talk_date, START_TIME, tzinfo=TZ).astimezone(timezone.utc)
-        dt_end = datetime.combine(talk_date, END_TIME, tzinfo=TZ).astimezone(timezone.utc)
+        dt_start = datetime.combine(talk_date, start_time, tzinfo=TZ).astimezone(timezone.utc)
+        dt_end = dt_start + DURATION
 
         uid_hash = hashlib.sha256(f"{talk_date.isoformat()}|{speaker}".encode("utf-8")).hexdigest()[:16]
         uid = f"{uid_hash}@weizmann-vision-seminar"
