@@ -14,7 +14,7 @@ CSV_URL = f"https://docs.google.com/spreadsheets/d/{SHEET_ID}/export?format=csv&
 
 TZ = ZoneInfo("Asia/Jerusalem")
 START_TIME = time(12, 15)
-DURATION = timedelta(hours=1)
+DURATION = timedelta(hours=1, minutes=15)
 LOCATION = "Ziskind Building, Lecture Hall 1, Weizmann Institute of Science"
 CAL_NAME = "Weizmann Vision & AI Seminar"
 OUTPUT_PATH = Path("public/seminar.ics")
